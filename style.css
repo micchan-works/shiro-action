@@ -44,8 +44,13 @@ section{position:fixed;text-align:center}
 h1{font-size:min(3.35em,7vw);line-height:1.06;letter-spacing:.01em;-webkit-text-stroke:.2em var(--red);paint-order:stroke fill;filter:drop-shadow(0 .07em 0 #7c2019);white-space:nowrap}
 h1 small{display:block;font-size:.56em}
 #tbest{min-height:1.4em;margin-top:.5em;color:var(--gold);-webkit-text-stroke:4px var(--ink);paint-order:stroke fill}
-#start{pointer-events:auto;min-height:48px;margin:.3em 0 .8em;padding:.4em 1.9em;border:0;border-radius:99px;background:linear-gradient(90deg,var(--gold) var(--p,0%),var(--cream) 0);color:var(--red);font-size:1.4em;font-variant-numeric:tabular-nums;box-shadow:0 5px 0 #24443aaa}
-#start.ready{background:var(--cream);cursor:pointer;animation:beat 1.2s ease-in-out infinite}
+#start{position:relative;isolation:isolate;overflow:hidden;pointer-events:auto;min-height:48px;margin:.3em 0 .8em;padding:.4em 1.9em;border:0;border-radius:99px;background:var(--cream);color:var(--red);font-size:1.4em;font-variant-numeric:tabular-nums;box-shadow:0 5px 0 #24443aaa}
+/* 読み込みの帯と数字。どちらも transform だけで動かす(画面の処理がふさがっていても動きつづける) */
+#start i{position:absolute;inset:0;z-index:-1;background:var(--gold);transform-origin:0 0;transform:scaleX(0)}
+#start span{display:inline-block;min-width:6em;text-align:left}
+#start b{display:inline-flex;height:1.2em;line-height:1.2em;overflow:hidden;vertical-align:bottom;font-weight:inherit}
+#start u{white-space:pre;text-align:right;text-decoration:none}
+#start.ready{cursor:pointer;animation:beat 1.2s ease-in-out infinite}
 @keyframes beat{50%{transform:scale(1.05)}}
 #how{display:inline-block;list-style:none;padding:.65em 1.1em;border-radius:16px;background:#24443ab8;text-align:left;font-size:.92em}
 #how li{display:flex;align-items:center;gap:.9em;min-height:1.75em;white-space:nowrap}#how b{min-width:4.2em;color:var(--gold)}

@@ -340,12 +340,13 @@ const shareText = q => `『${TITLE}』で 星${q.stars}個を ぜんぶ集めた
 
 if (typeof document === 'undefined') module.exports = { CONFIG, STAGE, BODY, DT, FACE, LEG, ground, jumpSpec, canHop, createStage, createSim, createCamera, gait, gaitOf, clockText, wordTime, shareText, wrap, rng };
 else (() => {
+const T0 = performance.now();
 /* ============================================================
    表示の道具
    ============================================================ */
 const T = THREE, $ = q => document.querySelector(q), mobile = matchMedia('(pointer:coarse)').matches;
 const store = { get(k) { try { return localStorage.getItem('shiro-action-' + k); } catch { return null; } }, set(k, v) { try { localStorage.setItem('shiro-action-' + k, v); } catch {} } };
-let r; try { r = new T.WebGLRenderer({ canvas: $('#cv'), antialias: true, powerPreference: 'high-performance' }); } catch (e) { $('#start').textContent = 'この端末では表示できません'; console.error(e); return; }
+let r; try { r = new T.WebGLRenderer({ canvas: $('#cv'), antialias: true, powerPreference: 'high-performance' }); } catch (e) { LOAD.say('この端末では表示できません'); console.error(e); return; }
 let pr = Math.min(devicePixelRatio, mobile ? CONFIG.render.maxPixelRatioMobile : CONFIG.render.maxPixelRatio);
 const scene = new T.Scene(), cam = new T.PerspectiveCamera(CONFIG.camera.fov, 1, 0.1, 420), stage = createStage();
 const C = h => new T.Color(h), V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), M4 = new T.Matrix4(), Q1 = new T.Quaternion(), V1 = V(), V2 = V(), V3 = V(), E1 = new T.Euler();
@@ -641,7 +642,7 @@ const motion = new Motion(); let hero = null;
    音(BGMも効果音もWebAudioで合成。音声ファイルは使わない)
    ============================================================ */
 const Snd = (() => {
-  let ac, out, bgm, muted = store.get('mute') === '1', on = false, song = null, src = null;
+  let ac, out, bgm, muted = store.get('mute') === '1', on = false, song = null, src = null, recorded = 0;
   const hz = n => 440 * Math.pow(2, (n - 69) / 12), SR = 44100, N = CONFIG.sound;
   function tone(f, t, d, { type = 'triangle', v = 0.2, to = 0, dst } = {}) { const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (to) o.frequency.exponentialRampToValueAtTime(to, t + d); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(Math.max(0.0002, v), t + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t + d); o.connect(g).connect(dst || out); o.start(t); o.stop(t + d + 0.02); }
   const nb = {};                                 // 雑音の波形は長さごとに1回だけ作って使い回す
@@ -678,7 +679,7 @@ const Snd = (() => {
           if (last) [[2, 79], [2.5, 76], [3, 72], [3.25, 74], [3.5, 67]].forEach(([b, n]) => ring(hz(n) * (sec === 1 ? 1 : 0.5), t0 + b * q, sec === 2 ? 0 : 0.2, 0.05)); });   // 区切りの小節の、木をたたく合いの手
       } finally { ac = live; }
       const done = c.startRendering(), a = (done && done.then ? await done : await new Promise(ok => c.oncomplete = e => ok(e.renderedBuffer))).getChannelData(0); buf ||= c.createBuffer(1, len, SR);
-      for (let i = 0; i < a.length; i++) d[(from + i) % len] += a[i];   // 余韻は次の小節へ、曲の終わりの余韻は頭へ重ねる(つなぎ目が切れない)
+      recorded = (s + PART) / bars.length; for (let i = 0; i < a.length; i++) d[(from + i) % len] += a[i];   // 余韻は次の小節へ、曲の終わりの余韻は頭へ重ねる(つなぎ目が切れない)
     }
     for (const v of d) peak = Math.max(peak, Math.abs(v)); const w = buf.getChannelData(0); for (let i = 0; i < len; i++) w[i] = d[i] * 0.9 / peak;
     song = buf; if (on && !src) startSong(N.bgmFadeIn);   // 開始に間に合わなかったとき: 用意ができ次第フェードイン
@@ -696,7 +697,7 @@ const Snd = (() => {
     goal: t => { const h = 0.145, a = t + 0.22; [[67, 64, 0, 0.8], [72, 67, 1, 0.8], [76, 72, 2, 0.8], [79, 76, 3, 2.1], [76, 72, 5.4, 0.7], [79, 76, 6.3, 0.7], [84, 79, 7.2, 6]].forEach(([n, m, b, d]) => { horn(n, a + b * h, d * h, 0.13); horn(m, a + b * h, d * h, 0.08); }); for (const [n, b, d] of [[48, 0, 2.6], [48, 3, 2], [43, 5.4, 1.5], [48, 7.2, 6]]) tone(hz(n), a + b * h, d * h, { v: 0.24 }); [84, 88, 91, 96, 100, 103].forEach((n, i) => bell(n, a + 7.2 * h + i * 0.07, 0.9, 0.08)); noise(a + 7.2 * h, 0.5, 0.12, 6500, 0, 'highpass'); },
   };
   return {
-    record: () => record().catch(e => { console.warn('BGMなしで続けます', e); }),
+    record: () => record().catch(e => { console.warn('BGMなしで続けます', e); recorded = 1; }), get recorded() { return recorded; },   // 録音がどこまで進んだか(0〜1)
     unlock() { try { if (!ac) { ac = new (window.AudioContext || webkitAudioContext)(); const c = ac.createDynamicsCompressor(); out = ac.createGain(); bgm = ac.createGain(); bgm.gain.value = N.bgm; out.gain.value = muted ? 0 : 0.8; bgm.connect(out); out.connect(c).connect(ac.destination); } if (ac.state !== 'running' && !document.hidden) ac.resume(); } catch {} },
     play(n, a) { if (ac && ac.state === 'running' && !muted) S[n](ac.currentTime, a); },
     warm(names = Object.keys(S), a) { if (ac || !window.OfflineAudioContext) return; const c = ac = new OfflineAudioContext(1, SR * 3, SR); try { out = bgm = ac.createGain(); out.connect(ac.destination); for (const n of names) S[n](0.01, a); return c.startRendering().catch(() => {}); } catch {} finally { ac = out = bgm = undefined; } },
@@ -852,29 +853,42 @@ function loop(ms) {
 
 /* --- 読み込み: トロッコ版と同じ。http(s)ならGLBを直接、file:// なら base64 の .js から --- */
 const FILE = 'assets/' + CONFIG.model.file, stats = { bytes: 0, warmMs: 0 }; let busy = false;
-const say = (word, p) => { const e = $('#start'); e.textContent = `${word} ${Math.round(p * 100)}%`; e.style.setProperty('--p', p * 100 + '%'); };
+/* 読み込み表示の速さを決める「残り時間」の見積もり(計算は秒、返すのはミリ秒)。広場の組み立て(build)と最初の1枚(pic)にかかった時間が、この端末の速さの目安。
+   step: 0=モデルが届くのを待つ 1=読み解く 2〜8=ウォームアップの各段 9=曲の録音待ち。段の中を n 個に分けて、k 個目まで済んだことも使う。
+   目安より長引いたら(slow)、残りも同じ割合で長いとみて、終わり近くで待たせないようにする。2割ほど長めに見て(早く終わったぶんは、仕上げの動きで追いつく)、後片づけの0.3秒を足す */
+const load = { build: 1, pic: 0.7, net: 2.5, step: 0, k: 0, n: 1, from: 0, since: 0, got: 0, all: 0, rec: 0, recAt: 0, song: 0 };
+const nextStep = (n = 1) => { load.since = LOAD.awake(); load.from ||= load.since; load.step++; load.k = 0; load.n = n; }, subStep = () => { load.since = LOAD.awake(); load.k++; };   // awake: 画面が隠れていた時間を除いた時計
+function timeLeft() {
+  const { build: b, pic, net, step, k, n, from, since, got, all } = load, t = LOAD.awake(), sec = s => (t - s) / 1000, e = sec(since), rec = Snd.recorded;
+  if (rec > load.rec) { const q = sec(load.recAt) / (rec - load.rec); load.song = load.rec ? load.song * 0.6 + q * 0.4 : Math.min(q, load.song); load.rec = rec; load.recAt = t; }   // 曲ぜんぶの録音にかかる秒数を、これまでの進み方から見積もり直す
+  const rest = [0.6 * pic + 0.72 * b, 0.6 * pic + 0.72 * b, 0.6 * pic + 0.62 * b, 0.42 * b, 0.37 * b, 0.32 * b, 0.32 * b, 0.1 * b, 0.05 * b, 0, 0], at = i => rest[step] + ((rest[step + 1] || 0) - rest[step]) * Math.min(1, i / n), z = at(k + 1);
+  const calm = 0.3 + 0.2 * b, slow = step ? Math.max(1, (sec(from) + calm) / (rest[1] - z + calm)) : 1, part = (at(k) - z) * slow, song = (1 - rec) * load.song;
+  const work = step ? z * slow + Math.max(part - e, part * 0.3) : rest[0] + (got && all ? (all - got) / got * e : Math.max(net - e, e / 2)); return Math.max(work, song - sec(load.recAt), song * 0.5) * 1200 + 300;
+}
 async function loadGLB() {
   if (location.protocol !== 'file:') {
     const q = await fetch(FILE + '.glb'); if (!q.ok) throw Error(FILE + '.glb ' + q.status);
-    const n = +q.headers.get('content-length'); if (!q.body || !n) return q.arrayBuffer();
-    const rd = q.body.getReader(), parts = []; let got = 0; for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got += value.length; say('読み込み中…', Math.min(1, got / n) * 0.6); } return new Blob(parts).arrayBuffer();
+    if (!q.body) return q.arrayBuffer(); const rd = q.body.getReader(), parts = [];   // 全体の大きさは、GLBの先頭に書いてある。通信の content-length は、圧縮して届くときは元の大きさと合わない
+    for (;;) { const { done, value } = await rd.read(); if (done) break; if (!parts.length && value.length > 11) load.all = new DataView(value.buffer, value.byteOffset).getUint32(8, true); parts.push(value); load.got += value.length; } return new Blob(parts).arrayBuffer();
   }
   await new Promise((ok, ng) => { const e = document.createElement('script'); e.src = FILE + '.js'; e.onload = ok; e.onerror = () => ng(Error(FILE + '.js が見つかりません')); document.head.append(e); });
   const b = atob(window.GLB_lite), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); window.GLB_lite = null; return u.buffer;
 }
 /* --- ウォームアップ: 遊んでいる間に初めて出るものを、タイトルの裏で本番と同じ処理に通しておく(途中で引っかからないように) --- */
 async function warmup(tune) {
-  const t0 = performance.now(), next = () => new Promise(requestAnimationFrame), real = sim, px4 = new Uint8Array(4), gl = r.getContext(), parts = [$('#hud'), $('#pops'), $('#pad'), $('#result')]; let done = 0; busy = true;
-  const tick = () => say('じゅんび中…', 0.65 + 0.35 * Math.min(1, ++done / 11)), flush = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px4);
-  prepareThin(hero.root); draw(0); if (r.compileAsync) await r.compileAsync(scene, cam); tick();
+  const t0 = performance.now(), next = () => new Promise(requestAnimationFrame), real = sim, px4 = new Uint8Array(4), gl = r.getContext(), parts = [$('#hud'), $('#pops'), $('#pad'), $('#result')]; busy = true;
+  const tick = nextStep, flush = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px4);
+  // 0. シロを初めて描く。まとめて描くとグラフィックス装置が長くふさがり、読み込みの帯まで止まるので、部品ごとに1コマずつ。途中の姿は見せない(端の1画素だけに描いてから、広場だけを描き直す)
+  prepareThin(hero.root); const body = []; hero.root.traverse(o => { if (o.isMesh && o.visible) body.push(o); }); load.n = body.length + 2; if (r.compileAsync) await r.compileAsync(scene, cam); subStep(); subStep(); for (const o of body) o.visible = false;
+  for (const o of body) { o.visible = true; r.setScissorTest(true); r.setScissor(0, 0, 1, 1); draw(0); r.setScissorTest(false); o.visible = false; draw(0); flush(); await next(); subStep(); } for (const o of body) o.visible = true; const faces = new Set(Object.values(FACE)); tick(faces.size);
   // 1. 表情ぜんぶと、走る・跳ぶ・よろこぶ動き
-  for (const id of new Set(Object.values(FACE))) { hero.set(id); motion.update(0.06, { turn: 3, move: 0.3, speed: 8, slip: 0, grounded: id !== FACE.jump, vy: 5, star: { a: 0.3, y: 1 }, up: 0.1, left: 0, mode: 'play' }, hero); motion.update(0.2, { turn: 0, move: 0, speed: 0, slip: 0, grounded: true, vy: 0, star: null, up: 0, left: 0, mode: 'party' }, hero); draw(0.02); flush(); await next(); } tick();
+  for (const id of faces) { hero.set(id); motion.update(0.06, { turn: 3, move: 0.3, speed: 8, slip: 0, grounded: id !== FACE.jump, vy: 5, star: { a: 0.3, y: 1 }, up: 0.1, left: 0, mode: 'play' }, hero); motion.update(0.2, { turn: 0, move: 0, speed: 0, slip: 0, grounded: true, vy: 0, star: null, up: 0, left: 0, mode: 'party' }, hero); draw(0.02); flush(); await next(); subStep(); } tick(3);
   // 2. 光の粒・星・光の柱
-  FX.star(sim.stars[0]); FX.ring(me.x, me.y, me.z, 9); FX.dust(me.x, me.y, me.z, 5, 1); FX.splash(me.x, me.z, 5); FX.leaf(me.x, me.y + 2, me.z); FX.party(me.x, me.y, me.z, 20); for (const m of beams) m.visible = true; for (let i = 0; i < 3; i++) { SP.begin(); drawBits(0.03); SP.end(); r.render(scene, cam); flush(); await next(); } bits.length = 0; tick();
+  FX.star(sim.stars[0]); FX.ring(me.x, me.y, me.z, 9); FX.dust(me.x, me.y, me.z, 5, 1); FX.splash(me.x, me.z, 5); FX.leaf(me.x, me.y + 2, me.z); FX.party(me.x, me.y, me.z, 20); for (const m of beams) m.visible = true; for (let i = 0; i < 3; i++) { SP.begin(); drawBits(0.03); SP.end(); r.render(scene, cam); flush(); await next(); subStep(); } bits.length = 0; tick();
   // 3. 自動軽量化で使う「毛を減らした体」
-  thin(true); draw(0); flush(); thin(false); draw(0); tick(); await next();
+  thin(true); draw(0); flush(); thin(false); draw(0); tick(9); await next();
   // 4. 広場を走り回る計算とカメラ(見えない所で30秒ぶん)
-  { const s = createSim(stage), c = createCamera(stage); s.begin(); for (let i = 0; i < 1800; i++) { const a = i * 0.011; s.in.x = Math.sin(a); s.in.z = -Math.cos(a * 0.7); if (i % 50 === 0) s.press(); if (i % 50 === 20) s.release(); s.step(); s.step(); if (i % 3 === 0) c.update(1 / 60, { x: s.x, y: s.y, z: s.z, face: s.face, speed: 0.8, grounded: s.grounded }); if (i % 200 === 199) { c.drag(1, 0.1); await next(); } } } tick();
+  { const s = createSim(stage), c = createCamera(stage); s.begin(); for (let i = 0; i < 1800; i++) { const a = i * 0.011; s.in.x = Math.sin(a); s.in.z = -Math.cos(a * 0.7); if (i % 50 === 0) s.press(); if (i % 50 === 20) s.release(); s.step(); s.step(); if (i % 3 === 0) c.update(1 / 60, { x: s.x, y: s.y, z: s.z, face: s.face, speed: 0.8, grounded: s.grounded }); if (i % 200 === 199) { c.drag(1, 0.1); await next(); subStep(); } } } tick();
   // 5. 音と、画面の文字
   await Snd.warm(); await Snd.warm(['step'], 'wood'); tick(); for (const e of parts) e.classList.add('warm'); $('#result').hidden = false; for (const c of ['', 'near', 'big', 'big clear']) pop('ぜんぶ あつめた！ あと 0123456789こ 星を', c, W / 2, H / 2); await next(); await next(); await next(); $('#pops').textContent = ''; $('#result').hidden = true; for (const e of parts) e.classList.remove('warm'); tick();
   await Promise.race([tune, new Promise(ok => setTimeout(ok, 6000))]); tick();
@@ -883,10 +897,12 @@ async function warmup(tune) {
 document.body.classList.toggle('touch', mobile); $('#all').textContent = ALL; go('loading'); resize(); eye.goalPitch = 7 * RAD; eye.snap(me, 0); r.setAnimationLoop(loop);
 (async () => {
   try {
-    say('読み込み中…', 0); const tune = Snd.record(), buf = await loadGLB(); stats.bytes = buf.byteLength; say('読み込み中…', 0.6); await MeshoptDecoder.ready;
-    const root = await new Promise((ok, ng) => new T.GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parse(buf, '', g => ok(g.scene), ng)); say('じゅんび中…', 0.65); tilt.add(root); hero = new Shiro(root); await warmup(tune);
-    go('title'); $('#start').textContent = 'スタート'; $('#start').disabled = false; $('#start').classList.add('ready');
-  } catch (e) { console.error(e); busy = false; go('loading'); $('#start').textContent = 'シロを読み込めませんでした'; $('#how').textContent = String(e.message || e); }
+    const t0 = performance.now(); load.since = load.recAt = LOAD.awake(); load.build = (t0 - T0) / 1000; load.song = 1 + 0.5 * load.build; { const q = performance.getEntriesByType('resource').filter(e => e.encodedBodySize), s = Math.max(...q.map(e => e.responseEnd)) - Math.min(...q.map(e => e.responseStart)); if (q.length > 2) load.net = Math.min(60, 0.3 + s / 1000 * 4.3e6 / q.reduce((a, e) => a + e.encodedBodySize, 0)); }   // モデル(圧縮されて約4.3MB)の待ち時間を、先に届いたファイルの速さから見積もる
+    LOAD.left = timeLeft; requestAnimationFrame(() => setTimeout(() => { load.pic = (performance.now() - t0) / 1000; }, 0));
+    const tune = Snd.record(), buf = await loadGLB(); stats.bytes = buf.byteLength; nextStep(); await MeshoptDecoder.ready;
+    const root = await new Promise((ok, ng) => new T.GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parse(buf, '', g => ok(g.scene), ng)); nextStep(); LOAD.word('じゅんび中…'); tilt.add(root); hero = new Shiro(root); await warmup(tune); await LOAD.finish();
+    go('title'); LOAD.say('スタート'); $('#start').disabled = false; $('#start').classList.add('ready');
+  } catch (e) { console.error(e); busy = false; go('loading'); LOAD.say('シロを読み込めませんでした'); $('#how').textContent = String(e.message || e); }
 })();
 window.SHIRO_ACTION = { CONFIG, STAGE, BODY, FACE, stage, eye, motion, Snd, stats, dbg, r, scene, cam, U, bits, FX, me, scenic, rig, tilt, starMesh, degrade, start, advance, draw, screenOf, ground, wrap, heading, loop, get sim() { return sim; }, get mode() { return mode; }, get paused() { return paused; }, get hero() { return hero; }, get quality() { return quality; }, get clock() { return clock; }, get info() { return r.info; } };
 })();

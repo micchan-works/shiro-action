@@ -19,7 +19,7 @@
 <meta name="twitter:description" content="ふわふわのシロを動かして、小さな広場に散らばった星を集める3Dアクション。走って、跳んで、ぜんぶ集めよう！">
 <meta name="twitter:image" content="https://micchan-works.github.io/shiro-action/ogp.jpg">
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="style.css?v=1"></head>
+<link rel="stylesheet" href="style.css?v=2"></head>
 <body data-mode="loading">
 <canvas id="cv"></canvas>
 <div id="hud">
@@ -36,7 +36,7 @@
 <section id="title">
   <h1><small>シロの</small>星あつめ広場</h1>
   <p id="tbest"></p>
-  <button id="start" disabled>読み込み中… 0%</button>
+  <button id="start" disabled aria-label="読み込み中"><i></i><span>読み込み中…</span> <b><u></u><u></u>%</b></button>
   <ul id="how">
     <li><b>はしる</b><span class="pc"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> ／ 矢印キー</span><span class="sp">左下のスティック</span></li>
     <li><b>ジャンプ</b><span class="pc"><kbd class="w">スペース</kbd> 長おしで高く</span><span class="sp">右下のボタン（長おしで高く）</span></li>
@@ -51,7 +51,50 @@
   <div id="btns"><button id="again">もう一度</button><a id="post" target="_blank" rel="noopener">Xに投稿</a></div>
 </section>
 <div id="fade" aria-hidden="true"></div>
+<script>
+/* 読み込みの進み具合(帯と数字)。「この先どう動くか」を、いつも先までブラウザに予約しておく。
+   広場の組み立てなどで画面の処理が何秒かふさがっても、予約した動きは止まらない(transform のアニメーションは、別の担当が動かす)。
+   速さは、残り時間の見積もり left(ミリ秒。game.js が入れる)から決め、画面の処理が空くたびに予約を入れ直す */
+window.LOAD = (() => {
+  const box = document.querySelector('#start'), bar = box.querySelector('i'), [ten, one] = box.querySelectorAll('u'), now = () => performance.now(), born = now(), LINE = 1.2, KEEP = 800;
+  ten.textContent = ['', 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].join('\n'); one.textContent = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].join('\n');
+  let way = [[0, 0]], v = 0.011, top = 0, knee = 0, seen = 0, lost = 0, gone = document.hidden ? now() : 0, moves = [], over = false;   // 予約 [時刻, 何%] の列 / 速さ(1ミリ秒に何%) / 近づく先(%) / ここまで来たら入れ直す(%) / 前に入れ直した時刻
+  const at = t => { const i = way.findIndex(m => m[0] > t); if (i < 1) return way[i ? way.length - 1 : 0][1]; const [a, x] = way[i - 1], [b, y] = way[i]; return x + (y - x) * (t - a) / (b - a); };
+  // 時刻 t から速さ w で進み、残りの半分を過ぎたら、だんだんゆっくり lim に近づく予約(画面の処理が見込みより長くふさがっても、先に着いて止まらないように)。
+  // 入れ直しが画面に届くのは、重い処理と重なると遅れる。その間に古い予約が進むので、KEEP ミリ秒先までは古い予約より遅くしない(帯が後ろへ戻らない)
+  function plan(t, w, lim) {
+    const q = at(t), g = (lim - q) * 0.5, old = way; let s = t, x = q; way = [[t, q]]; v = w; top = lim; knee = q + (lim - q) * 0.3;
+    for (let n = Math.floor(q + 1e-4) + 1; n <= 100 && n < lim; x = n++) {
+      const y = lim - x, z = lim - n, was = old.find(m => m[1] === n); s += (Math.max(0, y - Math.max(z, g)) + (z < g ? g * g * (1 / z - 1 / Math.min(y, g)) : 0)) / w;
+      if (was && was[0] < t + KEEP) s = Math.min(s, was[0]); way.push([s, n]);
+    }
+  }
+  // 予約を、帯の長さと、数字の十の位・一の位の動きにする
+  function show(start) {
+    const [a, q] = way[0], T = way[way.length - 1][0] - a, o = { duration: T, fill: 'both' }, old = moves, first = Math.floor(q + 1e-4); if (!(T > 0)) return;
+    const roll = (e, line) => { let y = line(first); const k = [], put = offset => k.push({ offset, transform: `translateY(${-y * LINE}em)` }); put(0); for (const [s, n] of way.slice(1)) if (line(n) !== y) { put((s - a) / T); y = line(n); put((s - a) / T); } put(1); return e.animate(k, o); };
+    moves = [bar.animate(way.map(([s, n]) => ({ offset: (s - a) / T, transform: `scaleX(${n / 100})` })), o), roll(ten, n => Math.floor(n / 10)), roll(one, n => n % 10)];
+    if (start) for (const m of moves) m.startTime = start; for (const m of old) m.cancel();
+  }
+  // 残り時間。game.js が届くまでは分からないので、待たされているほど回線が遅いとみて長くする
+  const left = t => Math.min(6e4, Math.max(100, (api.left ? api.left() : 6000 + (t - born) * 11) || 1000));
+  const begin = t => { if (!seen && t) { for (const m of way) m[0] += t; seen = t; } };   // 最初の予約は、初めて画面に出た時刻から始まる
+  const again = () => setTimeout(() => requestAnimationFrame(tick), 0);   // 重い処理と同じコマなら、必ずその後になるように、1つ遅らせて頼む
+  function tick() {
+    if (over || !bar.isConnected) return; const t = now(), lim = api.left ? 100 : 70; begin(moves[0].startTime);
+    if (seen && !gone && t - seen > 60) { const q = at(t), w = v + (Math.min(0.12, (100 - q) / left(t)) - v) * (1 - Math.exp((seen - t) / 90)); if (q < lim - 1.1 && (lim > top || q > knee || Math.abs(w - v) > v * 0.04)) { plan(t, w, lim); show(t); seen = t; } }
+    again();
+  }
+  // ほかのアプリやタブへ移って画面が隠れている間は、数えない。戻ったら、隠れたときの所から続ける(隠れている間に予約だけが先へ進むと、戻ってから99%で待たせてしまう)
+  document.addEventListener('visibilitychange', () => { const t = now(), d = t - gone; begin(moves[0].startTime); if (document.hidden) { gone = t; return; } if (!gone) return; if (seen && !over) { way = [[t, at(gone)], ...way.filter(m => m[0] > gone).map(([s, n]) => [s + d, n])]; plan(t, v, top); show(t); seen = t; } lost += d; gone = 0; });
+  const api = { left: null, at: () => seen ? at(now()) : 0, awake: () => now() - lost, word(text) { box.querySelector('span').textContent = text; },
+    say(text) { over = true; box.removeAttribute('aria-label'); box.textContent = text; },
+    // 準備が済んだら、残りを一気に100%まで。「100%」が目に入る間(50ミリ秒)だけ待つ
+    finish: () => new Promise(ok => { const t = now(); over = true; begin(moves[0].startTime || t); const rest = 100 - at(t), s = Math.min(250, Math.max(80, rest / Math.max(0.09, v))); if (rest > 0) { plan(t, rest / s, 1e6); show(t); } setTimeout(ok, s + 50); }) };
+  plan(0, v, 70); show(); again(); return api;
+})();
+</script>
 <script src="lib/three.bundle.js"></script>
 <script src="lib/meshopt_decoder.js"></script>
-<script src="game.js?v=1"></script>
+<script src="game.js?v=2"></script>
 </body></html>
