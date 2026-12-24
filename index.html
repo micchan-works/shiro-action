@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#7cc3ea">
+<title>シロの星あつめ広場</title>
+<meta name="description" content="ふわふわのシロを動かして、小さな広場に散らばった星を集める3Dアクション。走って、跳んで、ぜんぶ集めよう！">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="シロの星あつめ広場">
+<meta property="og:locale" content="ja_JP">
+<meta property="og:title" content="シロの星あつめ広場">
+<meta property="og:description" content="ふわふわのシロを動かして、小さな広場に散らばった星を集める3Dアクション。走って、跳んで、ぜんぶ集めよう！">
+<meta property="og:url" content="https://micchan-works.github.io/shiro-action/">
+<meta property="og:image" content="https://micchan-works.github.io/shiro-action/ogp.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="積み木のある広場で、大きな星へ向かって走るシロ">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="シロの星あつめ広場">
+<meta name="twitter:description" content="ふわふわのシロを動かして、小さな広場に散らばった星を集める3Dアクション。走って、跳んで、ぜんぶ集めよう！">
+<meta name="twitter:image" content="https://micchan-works.github.io/shiro-action/ogp.jpg">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css?v=1"></head>
+<body data-mode="loading">
+<canvas id="cv"></canvas>
+<div id="hud">
+  <div id="count"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.600l2.900 5.900 6.500.950-4.700 4.600 1.100 6.450L12 17.450 6.200 20.500l1.100-6.450-4.700-4.600 6.500-.950z"/></svg><b id="got">0</b><span>/<span id="all">20</span></span></div>
+  <div id="rest">のこり <b id="left">20</b></div>
+  <div id="time" role="timer">0:00.0</div>
+</div>
+<button id="mute" aria-label="音を消す" aria-pressed="false"></button>
+<div id="pops" aria-hidden="true"></div>
+<div id="pad">
+  <div id="stick" aria-hidden="true"><div id="knob"></div></div>
+  <button id="jump" tabindex="-1">ジャンプ</button>
+</div>
+<section id="title">
+  <h1><small>シロの</small>星あつめ広場</h1>
+  <p id="tbest"></p>
+  <button id="start" disabled>読み込み中… 0%</button>
+  <ul id="how">
+    <li><b>はしる</b><span class="pc"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> ／ 矢印キー</span><span class="sp">左下のスティック</span></li>
+    <li><b>ジャンプ</b><span class="pc"><kbd class="w">スペース</kbd> 長おしで高く</span><span class="sp">右下のボタン（長おしで高く）</span></li>
+    <li><b>カメラ</b><span class="pc">マウスをドラッグ</span><span class="sp">あいている所をスワイプ</span></li>
+  </ul>
+</section>
+<section id="pause" hidden><p>ひとやすみ中</p><p class="s"><span class="pc">クリックでつづける</span><span class="sp">タップでつづける</span></p></section>
+<section id="result" hidden>
+  <h2>ぜんぶ あつめた！</h2>
+  <p id="rtime"></p><p id="rbest"></p>
+  <dl><div><dt>星</dt><dd id="rstar"></dd></div><div><dt>ジャンプ</dt><dd id="rjump"></dd></div><div><dt>走ったきょり</dt><dd id="rdist"></dd></div></dl>
+  <div id="btns"><button id="again">もう一度</button><a id="post" target="_blank" rel="noopener">Xに投稿</a></div>
+</section>
+<div id="fade" aria-hidden="true"></div>
+<script src="lib/three.bundle.js"></script>
+<script src="lib/meshopt_decoder.js"></script>
+<script src="game.js?v=1"></script>
+</body></html>
