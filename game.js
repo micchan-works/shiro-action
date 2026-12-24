@@ -863,7 +863,8 @@ function timeLeft() {
   if (rec > load.rec) { const q = sec(load.recAt) / (rec - load.rec); load.song = load.rec ? load.song * 0.6 + q * 0.4 : Math.min(q, load.song); load.rec = rec; load.recAt = t; }   // 曲ぜんぶの録音にかかる秒数を、これまでの進み方から見積もり直す
   const rest = [0.6 * pic + 0.72 * b, 0.6 * pic + 0.72 * b, 0.6 * pic + 0.62 * b, 0.42 * b, 0.37 * b, 0.32 * b, 0.32 * b, 0.1 * b, 0.05 * b, 0, 0], at = i => rest[step] + ((rest[step + 1] || 0) - rest[step]) * Math.min(1, i / n), z = at(k + 1);
   const calm = 0.3 + 0.2 * b, slow = step ? Math.max(1, (sec(from) + calm) / (rest[1] - z + calm)) : 1, part = (at(k) - z) * slow, song = (1 - rec) * load.song;
-  const work = step ? z * slow + Math.max(part - e, part * 0.3) : rest[0] + (got && all ? (all - got) / got * e : Math.max(net - e, e / 2)); return Math.max(work, song - sec(load.recAt), song * 0.5) * 1200 + 300;
+  const trust = all ? Math.min(1, got / all * 5) : 0;   // 届き始めは速さがまだ分からないので、2割届くまでは、先の見積もり(net)と混ぜる
+  const work = step ? z * slow + Math.max(part - e, part * 0.3) : rest[0] + trust * e * (all / (got || 1) - 1) + (1 - trust) * Math.max(net - e, e / 2); return Math.max(work, song - sec(load.recAt), song * 0.5) * 1200 + 300;
 }
 async function loadGLB() {
   if (location.protocol !== 'file:') {
