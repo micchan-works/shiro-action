@@ -1009,7 +1009,7 @@ async function travel(to, g, then) {
 
 function start() {
   const mode0 = mode; acc = 0; feelT = -9; $('#pops').textContent = ''; bits.length = 0; go('play'); const home = mode0 === 'title'; if (!home) enter('hub'); sim = createSim(stage, prog); sim.face = home ? HOME : PI; sim.begin(); yawTo = home ? 0 : null; Object.assign(was, { x: sim.x, y: sim.y, z: sim.z, face: sim.face }); Object.assign(me, was); layGems();
-  eye.rest = 9; eye.goalPitch = (prog.done ? 1 : K.pitch) * RAD; /* そろえた後は、花火が見えるように低くかまえる */ $('#title').hidden = $('#result').hidden = true; document.activeElement?.blur?.(); hud(); pop(prog.done ? 'おかえり！ 花火を どうぞ' : 'ひかる門から エリアへ！', 'big', W / 2, H * 0.34); Snd.unlock(); Snd.music(true);
+  eye.rest = 9; eye.goalPitch = (!prog.done ? K.pitch : tall() ? 11 : 3) * RAD; if (!home) { eye.pitch = eye.goalPitch; eye.snap(me, 0); } /* そろえた後は、花火が見えるように低くかまえる。縦画面はカメラが遠いので、柵の柱ごしにならない高さまで */ $('#title').hidden = $('#result').hidden = true; document.activeElement?.blur?.(); hud(); pop(prog.done ? 'おかえり！ 花火を どうぞ' : 'ひかる門から エリアへ！', 'big', W / 2, H * 0.34); Snd.unlock(); Snd.music(true);
 }
 function finish() {                                          // 36個そろえて、広場へもどったところ
   go('result'); resT = clock; [scenic.x, scenic.y] = layout(); eye.goalPitch = eye.pitch = -4 * RAD; sim.aim = sim.face = was.face = me.face = HOME; eye.want = eye.dist = range(); eye.snap(me, HOME); eye.rest = -99; const c = q => Math.floor(q * 100 + 1e-6), t = prog.time, nb = !best || c(t) < c(best); if (nb) { best = t; store.set(BEST, t.toFixed(4)); } save(true); show36.next = 0.2;
